@@ -1,0 +1,42 @@
+# Claude עובד בתוך הריפו: מגיב ל-@claude ב-issue, בתגובה או בסקירת PR
+name: Claude
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+jobs:
+  claude:
+    # רץ רק כשמישהי כתבה @claude, לא על כל תגובה
+    if: |
+      (github.event_name == 'issues' && contains(github.event.issue.body, '@claude')) ||
+      (github.event_name != 'issues' && contains(github.event.comment.body, '@claude'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15          # תקרת זמן, שלא ירוץ בלי סוף
+    permissions:                 # רק מה שצריך
+      contents: write            # לדחוף ענף עם קוד
+      pull-requests: write       # לעבוד מול PR
+      issues: write              # להגיב ב-issue
+      id-token: write            # נדרש לאימות של האפליקציה של Claude
+      actions: read              # לקרוא תוצאות CI
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # המפתח יושב ב-Secrets של הריפו, אף פעם לא בקובץ
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # למנוי Claude במקום מפתח API:
+          # claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --max-turns 15
+            --allowedTools "Bash(npm test)"
+            --append-system-prompt "Read AGENTS.md first and follow it. Reply in Hebrew."
